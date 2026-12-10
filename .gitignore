@@ -1,0 +1,15 @@
+# Python virtual environment and bytecode
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Local data cache and generated outputs
+.cache/
+output/
+_site/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
