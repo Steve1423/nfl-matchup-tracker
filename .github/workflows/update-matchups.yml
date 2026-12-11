@@ -1,0 +1,66 @@
+name: Update NFL Matchups & Deploy Pages
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+    inputs:
+      week:
+        description: "Optional NFL week number (leave blank for current/upcoming week)"
+        required: false
+        type: string
+  schedule:
+    # Thu, Sat, Sun at 15:00 UTC (10:00 AM EST) and Mon at 17:00 UTC (12:00 PM EST)
+    - cron: "0 15 * * 4,6,0"
+    - cron: "0 17 * * 1"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Generate matchup dashboard
+        env:
+          INPUT_WEEK: ${{ inputs.week }}
+        run: |
+          if [ -n "$INPUT_WEEK" ]; then
+            python -m src.main --week "$INPUT_WEEK" --output-dir _site --no-cache
+          else
+            python -m src.main --output-dir _site --no-cache
+          fi
+          cp _site/nfl_matchups.html _site/index.html
+
+      - name: Upload GitHub Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
